@@ -4,6 +4,7 @@
 // see what went and what failed.
 import { isDemo } from "./demo.js";
 import { dayLabel, isPublicUrl } from "./model.js";
+import { postJson } from "./outbound.js";
 import * as store from "./store.js";
 import type { Settings } from "./store.js";
 import { enqueue, isPreview, log, queueAvailable, whiskApi } from "./whisk.js";
@@ -61,7 +62,9 @@ export const sendNow = async (id: number, rethrow = true) => {
       await whiskApi("/email/send", { to: m.to_addr, subject: m.subject, html: m.html, text: m.text, from, reply_to: s.admin_email || undefined });
     } else {
       if (!isPublicUrl(m.to_addr)) throw new Error("The Slack or Teams address must be an https address.");
-      const res = await fetch(m.to_addr, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: m.text }), signal: AbortSignal.timeout(10000) });
+      // postJson dials only public addresses and follows no redirect, so a chat address can never
+      // reach the app's own network.
+      const res = await postJson(m.to_addr, { "content-type": "application/json" }, JSON.stringify({ text: m.text }), 10_000);
       if (!res.ok) throw new Error(`The chat app answered ${res.status}.`);
     }
     await store.markMessage(id, "sent");
