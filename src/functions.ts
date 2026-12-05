@@ -1,4 +1,3 @@
-// The app's background functions. Step names match workflows/*.graph.yaml.
 import { demoFunctions } from "./demo.js";
 import { expiryWarningDue, localDay, retentionCutoff } from "./model.js";
 import { expiring, sendNow } from "./notify.js";
@@ -20,8 +19,6 @@ export const sendMessage = inngest.createFunction(
   async ({ event, step }) => step.run("send", () => sendNow(Number(event.data.message_id))),
 );
 
-// Every night: sign out anyone still on site (marked as automatic), delete visits older than the
-// business keeps them, and warn the admins about contractor documents about to lapse.
 export const nightly = inngest.createFunction({ id: "nightly", triggers: [{ cron: "0 23 * * *" }] }, async ({ step }) => {
   const signedOut = await step.run("sign-everyone-out", () => store.signOutAll());
   const expired = await step.run("delete-old-visits", async () => {

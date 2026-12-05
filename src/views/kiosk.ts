@@ -1,5 +1,3 @@
-// What visitors see: the kiosk at reception, their own phone, and the page an expected visitor
-// opens from their invitation. One set of screens; `base` says which of them is asking.
 import { html, raw } from "hono/html";
 import type { Graded, Induction, Person, VisitorType } from "../model.js";
 import { markdown } from "../markdown.js";

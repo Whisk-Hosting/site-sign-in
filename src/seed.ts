@@ -1,5 +1,3 @@
-// A first install gets a site, four visitor types and two inductions, so the kiosk works the
-// moment it is opened. Admins change or archive any of it. Nothing is added once a site exists.
 import type { Sql } from "postgres";
 import type { Ask, Question } from "./model.js";
 

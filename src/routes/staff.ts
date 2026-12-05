@@ -1,4 +1,3 @@
-// Reception: who is on site, roll calls, expected visitors, history and privacy requests.
 import { demoTick } from "../demo.js";
 import { addDays, csv, dayLabel, inviteCode, inviteProblems, isDay, localDay, rollCall, tally } from "../model.js";
 import { baseUrl, invited, rollCallStarted } from "../notify.js";
@@ -35,8 +34,6 @@ export const staffRoutes = (app: App) => {
     );
   });
 
-  // ----- Roll call -----
-
   app.post("/rollcall", async (c) => {
     const body = await form(c);
     const site = await store.site(posInt(body.site));
@@ -68,8 +65,6 @@ export const staffRoutes = (app: App) => {
     await store.endRollCall(idParam(c));
     return c.redirect(`/rollcall/${idParam(c)}`, 303);
   });
-
-  // ----- Expected visitors -----
 
   const expected = async (c: C, errors: Record<string, string> = {}, values: Record<string, string> = {}) => {
     const s = await store.settings();
@@ -106,8 +101,6 @@ export const staffRoutes = (app: App) => {
     await store.deleteInvite(idParam(c));
     return c.redirect("/expected?ok=removed", 303);
   });
-
-  // ----- History -----
 
   const filterOf = async (c: C) => {
     const s = await store.settings();
@@ -163,7 +156,6 @@ export const staffRoutes = (app: App) => {
     return c.redirect("/visits?ok=deleted", 303);
   });
 
-  // A privacy request: the visitor, their visits, inductions and roll call marks, all at once.
   app.post("/visitors/:id/forget", adminOnly, async (c) => {
     await store.forget(idParam(c));
     return c.redirect("/visits?ok=forgotten", 303);

@@ -1,5 +1,3 @@
-// Small helpers every route shares: who is asking, rendering inside the layouts, reading form
-// fields, and the access checks.
 import type { Context, Hono, Next } from "hono";
 import { html } from "hono/html";
 import { demoWho, isDemo } from "./demo.js";
@@ -12,7 +10,6 @@ export type Env = { Variables: { id: Identity } };
 export type App = Hono<Env>;
 export type C = Context<Env>;
 
-// identify works out who is asking once per request: the platform's headers, or the demo guest.
 export const identify = async (c: C, next: Next) => {
   c.set("id", (await demoWho(c)) ?? identity((n) => c.req.header(n)));
   await next();
@@ -49,7 +46,6 @@ export const kioskMessage = async (c: C, title: string, text: string, opts: { st
 
 export const notFound = (c: C, what = "page") => render(c, "Not found", message(`No such ${what}`, "It may have been removed.", { href: "/", label: "Back to reception" }), { status: 404 });
 
-// staffOnly lets the team in. Anyone else is sent to sign in, or told this is for staff.
 export const staffOnly = async (c: C, next: Next) => {
   const id = who(c);
   if (canStaff(id)) return next();
@@ -62,7 +58,6 @@ export const adminOnly = async (c: C, next: Next) => {
   return render(c, "Not allowed", message("This part is for admins", "Ask an owner to add you to the reception-admins group."), { status: 403 });
 };
 
-// Messages shown after a redirect, by key, so no text travels in the URL.
 const flashes: Record<string, string> = {
   saved: "Saved.",
   added: "Added.",

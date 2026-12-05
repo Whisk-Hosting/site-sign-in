@@ -1,6 +1,3 @@
-// The little JavaScript the app needs. Every form works without it; it adds the signature pad,
-// the camera, live refresh, the kiosk's return to the start, and solving the edge's challenge
-// on public forms.
 export const js = String.raw`
 (() => {
   const body = document.body;

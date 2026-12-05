@@ -1,7 +1,3 @@
-// Telling people: the host when their visitor arrives, an expected visitor their code, admins
-// when a contractor's documents are about to lapse. Each message is written to the outbox first,
-// then sent by the send-message function (or straight away where no queue runs), so staff can
-// see what went and what failed.
 import { isDemo } from "./demo.js";
 import { dayLabel, isPublicUrl } from "./model.js";
 import { postJson } from "./outbound.js";
@@ -13,7 +9,6 @@ export const baseUrl = () => (process.env.WHISK_PUBLIC_URL ?? `http://localhost:
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// The one email layout: the business name, a heading, a few lines and an optional button.
 const emailHtml = (s: Settings, heading: string, lines: string[], button?: { href: string; label: string }, big?: string) =>
   `<!doctype html><html><body style="margin:0;background:#f5f4f0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1d1c1a">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
@@ -29,8 +24,6 @@ ${button ? `<p style="margin:20px 0 0"><a href="${escape(button.href)}" style="d
 const emailText = (heading: string, lines: string[], button?: { href: string; label: string }, big?: string) =>
   [heading, "", ...lines, ...(big ? ["", big] : []), ...(button ? ["", `${button.label}: ${button.href}`] : [])].join("\n");
 
-// queue writes a message and hands it to the queue; without one (a laptop, a preview) it is sent
-// at once. Sending never blocks or breaks the sign-in that caused it.
 const queue = async (m: Parameters<typeof store.addMessage>[0]) => {
   const id = await store.addMessage(m);
   try {
@@ -47,7 +40,6 @@ const email = (s: Settings, kind: string, to: string, subject: string, heading: 
 
 const chat = (s: Settings, kind: string, text: string) => (s.chat_webhook_url ? queue({ channel: "chat", kind, to_addr: s.chat_webhook_url, subject: "", html: "", text }) : undefined);
 
-// sendNow delivers one queued message. With rethrow, a failure is left for the queue to retry.
 export const sendNow = async (id: number, rethrow = true) => {
   const m = await store.message(id);
   if (!m || m.status === "sent") return "done";
@@ -62,8 +54,6 @@ export const sendNow = async (id: number, rethrow = true) => {
       await whiskApi("/email/send", { to: m.to_addr, subject: m.subject, html: m.html, text: m.text, from, reply_to: s.admin_email || undefined });
     } else {
       if (!isPublicUrl(m.to_addr)) throw new Error("The Slack or Teams address must be an https address.");
-      // postJson dials only public addresses and follows no redirect, so a chat address can never
-      // reach the app's own network.
       const res = await postJson(m.to_addr, { "content-type": "application/json" }, JSON.stringify({ text: m.text }), 10_000);
       if (!res.ok) throw new Error(`The chat app answered ${res.status}.`);
     }
@@ -77,7 +67,6 @@ export const sendNow = async (id: number, rethrow = true) => {
   }
 };
 
-// arrived tells the host, and the team's chat channel, that someone has signed in.
 export const arrived = async (s: Settings, v: { name: string; company: string; type_name: string; site_name: string; warning: string; visit_id: number }, host: { name: string; email: string } | undefined) => {
   const who = v.company ? `${v.name} from ${v.company}` : v.name;
   const lines = [`${who} has signed in at ${v.site_name}.`, ...(v.warning ? [`Heads up: ${v.warning}.`] : [])];
@@ -87,7 +76,6 @@ export const arrived = async (s: Settings, v: { name: string; company: string; t
   ]);
 };
 
-// invited sends an expected visitor their code and the link to get ready before they come.
 export const invited = (s: Settings, i: { name: string; email: string; expected_on: string; site_name: string; host_name: string | null; code: string; token: string }) =>
   email(
     s,
@@ -103,7 +91,6 @@ export const invited = (s: Settings, i: { name: string; email: string; expected_
     i.code,
   );
 
-// expiring tells the admins which contractor documents lapse in the next two weeks.
 export const expiring = (s: Settings, names: string[]) =>
   s.admin_email && names.length
     ? email(s, "expiring", s.admin_email, "Contractor documents expiring soon", "Contractor documents expiring soon", [`These lapse in the next two weeks: ${names.join(", ")}.`], { href: `${baseUrl()}/setup/contractors`, label: "See contractors" })

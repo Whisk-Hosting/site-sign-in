@@ -25,7 +25,6 @@ const head = (s: Settings, title: string) => {
 
 export type Staff = { name: string; email?: string; admin: boolean; guest: boolean };
 
-// The staff screens: reception, expected visitors, history and setup.
 export const layout = (p: { s: Settings; who: Staff; title: string; nav?: Section; body: Html; challenge?: boolean; poster?: boolean }) => html`<!doctype html>
 <html lang="en">
 <head>${head(p.s, p.title)}</head>
@@ -48,7 +47,6 @@ ${p.who.guest ? html`<div class="demo-bar no-print">Guest view. Nothing is sent;
 </body>
 </html>`;
 
-// The kiosk and the visitor's own phone: no navigation, big targets, the site in the corner.
 export const kioskLayout = (p: { s: Settings; title: string; site?: string; body: Html; phone?: boolean; home?: string; challenge?: boolean; idle?: boolean }) => html`<!doctype html>
 <html lang="en">
 <head>${head(p.s, p.title)}</head>

@@ -1,4 +1,3 @@
-// Setup, for admins: sites and kiosks, visitor types, inductions, staff, contractors, settings.
 import { randomBytes } from "node:crypto";
 import { setCookie } from "hono/cookie";
 import { makeKey } from "../api-model.js";
@@ -21,8 +20,6 @@ export const setupRoutes = (app: App) => {
   app.use("/setup", staffOnly, adminOnly);
   app.use("/setup/*", staffOnly, adminOnly);
   app.get("/setup", (c) => c.redirect("/setup/sites"));
-
-  // ----- Sites and kiosks -----
 
   app.get("/setup/sites", async (c) => {
     const sites = await store.sites(true);
@@ -71,7 +68,6 @@ export const setupRoutes = (app: App) => {
     const { code } = await store.addKiosk(site.id, `Kiosk ${n}`);
     return sitePage(c, { code });
   });
-  // Turn the browser in use into this site's kiosk, for setting up on the tablet itself.
   app.post("/setup/sites/:id/this-device", async (c) => {
     const site = await store.site(idParam(c));
     if (!site) return notFound(c, "site");
@@ -85,8 +81,6 @@ export const setupRoutes = (app: App) => {
     await store.removeKiosk(idParam(c, "kiosk"), idParam(c));
     return c.redirect(`/setup/sites/${idParam(c)}?ok=removed`, 303);
   });
-
-  // ----- Visitor types -----
 
   app.get("/setup/types", async (c) => page(c, "types", "Visitor types", v.typesPage(await store.types(true), await store.inductions(true))));
   app.post("/setup/types", async (c) => {
@@ -125,8 +119,6 @@ export const setupRoutes = (app: App) => {
     await store.moveType(idParam(c), Number((await form(c)).by) < 0 ? -1 : 1);
     return c.redirect("/setup/types", 303);
   });
-
-  // ----- Inductions -----
 
   app.get("/setup/inductions", async (c) => page(c, "inductions", "Inductions", v.inductionsPage(await store.inductions(true))));
   app.post("/setup/inductions", async (c) => {
@@ -168,7 +160,6 @@ export const setupRoutes = (app: App) => {
     return c.req.header("content-type")?.includes("json") ? c.json({ ok: true }) : c.redirect(`/setup/inductions/${idParam(c)}?ok=saved`, 303);
   });
 
-  // The browser asks for a one-off upload address and sends the file straight to storage.
   app.post("/setup/upload", async (c) => {
     if (isDemo()) return c.json({ error: "Uploads are off in the demo." }, 400);
     const b = (await c.req.json().catch(() => ({}))) as { filename?: string; content_type?: string; size?: number; kind?: string };
@@ -180,7 +171,6 @@ export const setupRoutes = (app: App) => {
         filename: String(b.filename ?? "file").slice(0, 120),
         content_type: type,
         max_bytes: video ? 2_000_000_000 : 20_000_000,
-        // Visitors watch induction videos at the kiosk without signing in.
         ...(video ? { visibility: "public" } : {}),
       });
       return c.json(up);
@@ -189,8 +179,6 @@ export const setupRoutes = (app: App) => {
       return c.json({ error: "The upload could not start. Try again." }, 502);
     }
   });
-
-  // ----- Staff -----
 
   app.get("/setup/people", async (c) => page(c, "people", "Staff", v.peoplePage(await store.people(true), await store.sites())));
   app.post("/setup/people", async (c) => {
@@ -205,8 +193,6 @@ export const setupRoutes = (app: App) => {
     if (name) await store.savePerson(idParam(c), name, text(body.email, 200).toLowerCase(), posInt(body.site) || null, bool(body.archived));
     return c.redirect("/setup/people?ok=saved", 303);
   });
-
-  // ----- Contractors -----
 
   app.get("/setup/contractors", async (c) => {
     const s = await store.settings();
@@ -244,9 +230,6 @@ export const setupRoutes = (app: App) => {
     return c.redirect(up.url);
   });
 
-  // ----- Settings -----
-
-  // The settings form, and the API keys under it. A key made just now is shown on this response only.
   const settingsView = async (c: C, opts: { s?: store.Settings; errors?: Record<string, string>; newKey?: string; keyError?: string; status?: 200 | 400 } = {}) => {
     const [s, keys] = await Promise.all([opts.s ? Promise.resolve(opts.s) : store.settings(), store.apiKeys().catch((err) => (log.error({ err: String(err) }, "api keys not loaded"), undefined))]);
     const body = html`${v.settingsPage(s, opts.errors ?? {}, isDemo())}${v.apiKeysCard({ keys, base: baseUrl(), tz: s.timezone, now: new Date(), newKey: opts.newKey, error: opts.keyError, demo: isDemo() })}`;
@@ -286,7 +269,6 @@ export const setupRoutes = (app: App) => {
       badges: bool(body.badges),
       retention_months: Math.max(1, Math.min(120, posInt(body.retention_months) || 12)),
       contractor_policy: body.contractor_policy === "block" ? ("block" as const) : ("warn" as const),
-      // The demo never points outside the app.
       chat_webhook_url: isDemo() ? s.chat_webhook_url : text(body.chat_webhook_url, 500),
       email_from: isDemo() ? s.email_from : text(body.email_from, 200).toLowerCase(),
       admin_email: isDemo() ? s.admin_email : text(body.admin_email, 200).toLowerCase(),

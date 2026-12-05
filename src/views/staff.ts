@@ -1,4 +1,3 @@
-// Reception's screens: who is on site, the roll call, expected visitors and the history.
 import { html, raw } from "hono/html";
 import { duration, initials, timeOf, when, type RollCall, type Site, type Tally, type VisitorType, type Person } from "../model.js";
 import type { Invite, RollCallRow, VisitRow } from "../store.js";

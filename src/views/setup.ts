@@ -1,5 +1,3 @@
-// Setup, for admins: sites and kiosks, visitor types, inductions, people, contractors, settings
-// and what was sent. Plain labels and fields.
 import { html, raw } from "hono/html";
 import { companyState, timeOf, when, type Company, type Induction, type Person, type Site, type VisitorType } from "../model.js";
 import type { ApiKey, Kiosk, Message, Settings } from "../store.js";
@@ -33,8 +31,6 @@ const addRow = (action: string, placeholder: string, label: string) => html`
   <input type="text" name="name" placeholder="${placeholder}" style="flex:1;min-width:200px" required>
   <button class="btn" type="submit">${icon.plus} ${label}</button>
 </form>`;
-
-// ----- Sites -----
 
 export const sitesPage = (sites: Site[], counts: Map<number, number>) => html`
 <div class="list-card">
@@ -100,8 +96,6 @@ export const posterPage = (p: { s: Settings; site: Site; qr: Html }) => html`
   </div>
 </section>`;
 
-// ----- Visitor types -----
-
 export const typesPage = (types: VisitorType[], inductions: Induction[]) => html`
 <div class="list-card">
   ${types.map(
@@ -152,8 +146,6 @@ export const typePage = (t: VisitorType, inductions: Induction[]) => {
   <div><button class="btn primary" type="submit">Save</button></div>
 </form>`;
 };
-
-// ----- Inductions -----
 
 export const inductionsPage = (list: Induction[]) => html`
 <div class="list-card">
@@ -211,8 +203,6 @@ ${errors.length ? notice("error", errors.join(" ")) : ""}
 </div>`;
 };
 
-// ----- People -----
-
 export const peoplePage = (people: Person[], sites: Site[]) => html`
 <div class="table-wrap"><table class="table">
   <thead><tr><th>Name</th><th>Email</th>${sites.length > 1 ? html`<th>Site</th>` : ""}<th></th></tr></thead>
@@ -238,8 +228,6 @@ export const peoplePage = (people: Person[], sites: Site[]) => html`
   </div>
   <button class="btn primary" type="submit">Add</button>
 </form>`;
-
-// ----- Contractors -----
 
 const stateBadge = (c: Pick<Company, "insurance_expires" | "licence_expires">, today: string) => {
   const s = companyState(c, today);
@@ -287,8 +275,6 @@ export const contractorPage = (c: Company, today: string) => html`
 </div>
 </div>`;
 
-// ----- Settings -----
-
 const zones = ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "America/Mexico_City", "Europe/London", "Europe/Berlin", "Asia/Tokyo", "Australia/Sydney", "UTC"];
 
 export const settingsPage = (s: Settings, errors: Record<string, string>, locked = false) => html`
@@ -323,9 +309,6 @@ export const settingsPage = (s: Settings, errors: Record<string, string>, locked
   <div><button class="btn primary" type="submit">Save</button></div>
 </form>`;
 
-// ----- API keys, on the Settings tab -----
-
-// keys is undefined when they could not be loaded; newKey is shown on this one response only.
 export const apiKeysCard = (p: { keys: ApiKey[] | undefined; base: string; tz: string; now: Date; newKey?: string; error?: string; demo: boolean }) => html`
 <div class="card" id="api" style="margin-top:18px">
   <h2>${icon.key} API keys</h2>

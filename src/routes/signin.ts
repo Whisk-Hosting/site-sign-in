@@ -1,10 +1,3 @@
-// Signing in and out. The same steps run in four places, each a "channel":
-//   /kiosk          the tablet at reception, paired to a site with a cookie
-//   /s/<poster>     a visitor's own phone, from the QR poster at a site
-//   /i/<invite>     an expected visitor getting ready from their invitation
-//   /desk/<site>    a member of staff signing someone in for them
-// A sign-in in progress travels between steps in a sealed draft (model.seal), so nothing is
-// stored until it is finished.
 import type { Next } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { html, raw } from "hono/html";
@@ -54,8 +47,6 @@ const qr = async (text: string) => raw(await QRCode.toString(text, { type: "svg"
 
 const emptyDetails = (): Details => ({ name: "", company: "", phone: "", email: "", host_id: null, answers: [] });
 
-// ----- Channels -----
-
 type Resolve = (c: C) => Promise<Channel | Response>;
 
 const kioskChannel: Resolve = async (c) => {
@@ -87,8 +78,6 @@ const deskChannel: Resolve = async (c) => {
   return { kind: "desk", base: `/desk/${site.id}`, home: "/", site };
 };
 
-// ----- Steps -----
-
 const usableTypes = async () => (await store.types()).filter((t) => !t.archived);
 
 const needsPhoto = (ch: Channel, s: store.Settings, t: VisitorType) => s.photos && t.photo && ch.kind !== "invite";
@@ -102,7 +91,6 @@ const readDraft = async (c: C, ch: Channel, body: Record<string, unknown>): Prom
 
 const expired = (c: C, ch: Channel) => kioskMessage(c, "Timed out", "", { home: ch.home, phone: ch.kind !== "kiosk" });
 
-// next shows the step the draft is up to: an induction, the photo, or the finish.
 const next = async (c: C, ch: Channel, d: Draft, extra?: { answers: (number | null)[]; graded?: ReturnType<typeof grade>; errors?: Record<string, string> }) => {
   const s = await store.settings();
   const t = await store.type(d.type);
@@ -165,8 +153,6 @@ const finish = async (c: C, ch: Channel, d: Draft) => {
   return c.redirect(`${ch.base}/done/${visit.token}`, 303);
 };
 
-// startDraft checks the details and works out what is left to do: which inductions, and whether
-// a contractor may come in at all.
 const startDraft = async (c: C, ch: Channel, t: VisitorType, body: Record<string, unknown>, carried: { invite: number | null }) => {
   const [s, hosts, inductions] = await Promise.all([store.settings(), store.hostsFor(ch.site.id), store.inductions(true)]);
   const checked = checkDetails(t, hosts, body);
@@ -210,7 +196,6 @@ const startDraft = async (c: C, ch: Channel, t: VisitorType, body: Record<string
   return next(c, ch, d);
 };
 
-// prefill: a returning visitor on their own phone, or an expected one, starts with their details.
 const prefill = async (c: C, ch: Channel): Promise<{ d: Details; known?: string }> => {
   const secret = await store.secret();
   const fromCookie = ch.kind === "phone" || ch.kind === "invite" ? unseal<{ visitor: number }>(secret, getCookie(c, ME_COOKIE))?.visitor : undefined;
@@ -220,8 +205,6 @@ const prefill = async (c: C, ch: Channel): Promise<{ d: Details; known?: string 
   if (ch.invite) return { d: { ...emptyDetails(), name: ch.invite.name, company: ch.invite.company, email: ch.invite.email, host_id: ch.invite.host_id } };
   return { d: emptyDetails() };
 };
-
-// ----- Routes -----
 
 const mount = (app: App, prefix: string, resolve: Resolve, guard?: (c: C, next: Next) => Promise<Response | void>) => {
   const withChannel =
@@ -236,7 +219,6 @@ const mount = (app: App, prefix: string, resolve: Resolve, guard?: (c: C, next: 
     app.use(`${prefix}/*`, guard);
   }
 
-  // The start: the kiosk's welcome, the phone's "you're on site", or the invitation.
   app.get(
     prefix,
     withChannel(async (c, ch) => {
@@ -340,7 +322,6 @@ const mount = (app: App, prefix: string, resolve: Resolve, guard?: (c: C, next: 
     }),
   );
 
-  // The browser asks for a one-off upload address and sends the photo straight to storage.
   app.post(
     `${prefix}/upload`,
     withChannel(async (c, ch) => {
@@ -369,7 +350,6 @@ const mount = (app: App, prefix: string, resolve: Resolve, guard?: (c: C, next: 
     }),
   );
 
-  // Signing out: by name at the kiosk, by the visit cookie or phone number on a phone.
   app.get(
     `${prefix}/out`,
     withChannel(async (c, ch) => {
@@ -424,7 +404,6 @@ const mount = (app: App, prefix: string, resolve: Resolve, guard?: (c: C, next: 
     }),
   );
 
-  // An expected visitor's code, at the kiosk.
   app.get(
     `${prefix}/code`,
     withChannel(async (c, ch) => page(c, ch, "Your code", k.codeEntry({ base: ch.base, home: ch.home, value: "" }))),
@@ -443,7 +422,6 @@ const mount = (app: App, prefix: string, resolve: Resolve, guard?: (c: C, next: 
     }),
   );
 
-  // Staff in and out, at the kiosk.
   app.get(
     `${prefix}/staff`,
     withChannel(async (c, ch) => {
@@ -468,7 +446,6 @@ const mount = (app: App, prefix: string, resolve: Resolve, guard?: (c: C, next: 
     }),
   );
 
-  // An expected visitor who is ready signs in from their invitation with one tap.
   app.post(
     `${prefix}/arrive`,
     withChannel(async (c, ch) => {
@@ -508,7 +485,6 @@ const openVisitHere = async (c: C, ch: Channel) => {
 };
 
 export const signInRoutes = (app: App) => {
-  // Pairing a tablet: a code made under Setup, Sites, typed in on the tablet.
   app.get("/kiosk/pair", async (c) =>
     c.html(kioskLayout({ s: await store.settings(), title: "Set up this kiosk", body: k.pairPage({}), home: "/kiosk/pair", challenge: true })),
   );
@@ -527,7 +503,6 @@ export const signInRoutes = (app: App) => {
   mount(app, "/desk/:site", deskChannel, async (c, n) => (canStaff(who(c)) ? n() : staffOnly(c, n)));
 };
 
-// The poster's address, for the QR code on the kiosk, the poster and Setup.
 export const posterUrl = (site: Site) => `${baseUrl()}/s/${site.poster_token}`;
 export { qr };
 export const localUploads = devStub;

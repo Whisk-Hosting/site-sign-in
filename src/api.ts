@@ -1,7 +1,3 @@
-// /api/v1: everything reception does on its screens, for scripts and AI agents. Each call
-// carries a key an admin made under Setup > Settings > API keys, as "Authorization: Bearer vis_...".
-// Errors are {"error": {code, message, fix}}. Decisions live in model.ts and api-model.ts, shared
-// with the screens; this file loads rows, asks them, stores and tells people what the screens would.
 import { Hono, type Context } from "hono";
 import {
   companyPatch,
@@ -41,14 +37,11 @@ const body = async (c: Context): Promise<Body | undefined> => {
 };
 const badJson: ApiError = { status: 400, code: "BODY_INVALID", message: "The body is not a JSON object.", fix: "Send Content-Type: application/json and a JSON object." };
 
-// paged answers one page of a list, or the reason the paging is wrong.
 const paged = <T>(c: Context, run: (p: Page) => Promise<{ items: T[]; limit: number; offset: number; next_offset: number | null }>, name: string, map: (x: T) => unknown): Response | Promise<Response> => {
   const p = pageFrom({ limit: c.req.query("limit"), offset: c.req.query("offset") });
   if (!p.ok) return fail(c, p.error);
   return run(p.value).then((r): Response => c.json({ [name]: r.items.map(map), limit: r.limit, offset: r.offset, next_offset: r.next_offset }));
 };
-
-// ----- Shapes -----
 
 const siteJson = (s: Site) => ({ id: s.id, name: s.name, address: s.address, archived: s.archived, poster_url: `${baseUrl()}/s/${s.poster_token}` });
 
@@ -124,8 +117,6 @@ const today = async () => {
   return { s, day: localDay(new Date(), s.timezone) };
 };
 
-// ----- The list, open to anyone -----
-
 api.get("/", (c) =>
   c.json({
     authentication: "Authorization: Bearer <key>, Basic auth with the key as the username, X-Api-Key: <key>, or ?token=<key>. Keys are made under Setup > Settings > API keys.",
@@ -160,8 +151,6 @@ api.get("/", (c) =>
   }),
 );
 
-// ----- Every other call needs a key -----
-
 api.use("*", async (c, next) => {
   const raw = keyFrom({ authorization: c.req.header("authorization"), xApiKey: c.req.header("x-api-key"), token: c.req.query("token") });
   const key = raw ? await store.keyFor(raw) : undefined;
@@ -171,13 +160,9 @@ api.use("*", async (c, next) => {
   await next();
 });
 
-// ----- Sites and visitor types -----
-
 api.get("/sites", (c) => paged(c, async (p) => pageOf(await store.sites(c.req.query("archived") === "true"), p), "sites", siteJson));
 
 api.get("/visitor-types", (c) => paged(c, async (p) => pageOf(await store.types(c.req.query("archived") === "true"), p), "visitor_types", typeJson));
-
-// ----- Who is on site now -----
 
 api.get("/on-site", async (c) => {
   const siteId = optionalId(c.req.query("site_id"));
@@ -196,8 +181,6 @@ api.get("/on-site", async (c) => {
     next_offset: page.next_offset,
   });
 });
-
-// ----- Visits: history, signing in and out -----
 
 api.get("/visits", async (c) => {
   const { s, day } = await today();
@@ -221,7 +204,6 @@ api.post("/visits", async (c) => {
   const site = await store.site(id(b.site_id));
   if (!site || site.archived) return notFound(c, "site", "Send site_id from GET /api/v1/sites.");
 
-  // A member of staff: the same as tapping their name on the kiosk's staff board.
   if (b.person_id !== undefined) {
     const p = await store.person(id(b.person_id));
     if (!p || p.archived || (p.site_id !== null && p.site_id !== site.id)) return notFound(c, "person", "GET /api/v1/people lists staff and their site.");
@@ -270,8 +252,6 @@ api.post("/visits/:id/sign-out", async (c) => {
   return c.json({ visit: visitJson((await store.visitById(v.id))!) });
 });
 
-// ----- Expected visitors -----
-
 api.get("/invites", async (c) => {
   const { day } = await today();
   const from = c.req.query("from") ?? day;
@@ -315,8 +295,6 @@ api.delete("/invites/:id", async (c) => {
   return c.body(null, 204);
 });
 
-// ----- Staff -----
-
 api.get("/people", (c) => paged(c, async (p) => pageOf(await store.people(c.req.query("archived") === "true"), p), "people", personJson));
 
 api.get("/people/:id", async (c) => {
@@ -345,8 +323,6 @@ api.patch("/people/:id", async (c) => {
   await store.savePerson(p.id, next.name, next.email, next.site_id, next.archived);
   return c.json({ person: personJson((await store.person(p.id))!) });
 });
-
-// ----- Contractor companies -----
 
 api.get("/companies", async (c) => {
   const { day } = await today();
@@ -379,8 +355,6 @@ api.patch("/companies/:id", async (c) => {
   await store.saveCompany({ ...co, ...r.value });
   return c.json({ company: companyJson((await store.company(co.id))!, (await today()).day) });
 });
-
-// ----- Roll calls -----
 
 const rollCallFrom = async (c: C) => store.rollCallById(id(c.req.param("id")));
 const noRollCall = (c: C) => notFound(c, "roll call", "GET /api/v1/roll-calls lists the open ones.");

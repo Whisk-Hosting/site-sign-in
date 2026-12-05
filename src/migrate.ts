@@ -1,7 +1,3 @@
-// Runs before traffic switches to a new deploy (migrate in whisk.yaml). The platform takes a
-// snapshot first and restores it if this exits non-zero. Each file in migrations/ runs once, in
-// name order; then a first install gets a site, visitor types and inductions (the live demo also
-// gets its sample data).
 import { readdir, readFile } from "node:fs/promises";
 import { sql } from "./db.js";
 import { isDemo, reset } from "./demo.js";

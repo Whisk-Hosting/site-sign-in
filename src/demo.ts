@@ -1,14 +1,3 @@
-// Demo mode, for the live example only. With DEMO=1 (set in demo/whisk.yaml):
-// - "Look around" makes the visitor a guest member of staff, and "Try the kiosk" turns their
-//   browser into a kiosk, so nobody has to sign up;
-// - emails and chat posts are recorded in the outbox but never sent (notify.ts asks isDemo),
-//   uploads are refused, and settings that point outside the app are read-only;
-// - the guest can make API keys under Setup > Settings and try the API on the sample data; the
-//   nightly reset deletes the keys with everything else;
-// - sample people, contractors and a month of visits are put back every night, and today's
-//   visitors arrive through the day as the clock passes their arrival times.
-// A real install never sets DEMO, and nothing here runs: the routes answer 404 and the guest
-// cookie is ignored. See demo/whisk.yaml and demo/deploy.mjs.
 import { createHmac } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -24,9 +13,6 @@ export const isDemo = () => process.env.DEMO === "1";
 const GUEST = "guest";
 const TZ = "America/New_York";
 
-// ----- The guest -----
-
-// demoWho is the guest's identity: a member of staff who may do everything, for this browser only.
 export const demoWho = async (c: Context): Promise<Identity | undefined> => {
   if (!isDemo() || c.req.header("x-whisk-audience") === "team") return undefined;
   const g = unseal<{ exp: number }>(await store.secret(), getCookie(c, GUEST));
@@ -39,7 +25,6 @@ const cookie = (c: Context, name: string, value: string, days: number) =>
 
 export const demoRoutes = (app: Hono, landing: (c: Context) => Promise<Response>, kioskCookie: string) => {
   if (!isDemo()) return;
-  // Anyone who is not signed in sees the way into the demo instead of a sign-in page.
   app.get("/", async (c, next) => ((await demoWho(c)) || c.req.header("x-whisk-audience") === "team" ? next() : landing(c)));
   app.post("/demo/start", async (c) => {
     cookie(c, GUEST, seal(await store.secret(), { exp: Date.now() + 7 * 86400000 }), 7);
@@ -68,9 +53,6 @@ export const demoLanding = (business: string) => html`
   <p class="muted small">Sample data. Nothing is sent. It all resets every night.</p>
 </section>`;
 
-// ----- Sample data -----
-
-// A small seeded random, so the sample month is the same for everyone on a given day.
 const rng = (seedValue: number) => {
   let a = seedValue >>> 0;
   return () => {
@@ -104,7 +86,6 @@ const samples: Sample[] = [
   { name: "Noah Singh", company: "Fresh Fruit Co", phone: "", type: "Delivery" },
 ];
 
-// Today's arrivals: each comes in when the clock passes its time and some leave later.
 const today: { who: string; at: string; leave?: string; site: 0 | 1; host?: string }[] = [
   { who: "Sophie Martin", at: "07:55", leave: "08:05", site: 1 },
   { who: "James Wilson", at: "08:10", site: 1, host: "Tom Fletcher" },
@@ -141,9 +122,6 @@ const insertVisit = async (k: Awaited<ReturnType<typeof ids>>, s: Sample, siteIn
     on conflict (token) do nothing`;
 };
 
-// sample fills a fresh install with people, contractors, a month of visits and some expected
-// visitors, relative to the day it runs.
-// The demo's one kiosk: every "Try the kiosk" shares it, so clicks don't pile up tablets.
 const kioskToken = (secret: string) => createHmac("sha256", secret).update("demo-kiosk").digest("base64url");
 
 const sample = async (now: Date) => {
@@ -175,7 +153,6 @@ const sample = async (now: Date) => {
     }
   }
   const k = await ids();
-  // The past month: a handful of visits each weekday, all signed out.
   const r = rng(Number(day.replace(/-/g, "")));
   for (let back = 30; back >= 1; back--) {
     const d = addDays(day, -back);
@@ -194,7 +171,6 @@ const sample = async (now: Date) => {
       await insertVisit(k, s, site, s.type === "Delivery" ? undefined : pick(r, hosts), inAt, outAt, forgot ? "automatic" : r() < 0.6 ? "kiosk" : "phone", store.token(), r() < 0.7 ? "kiosk" : "phone");
     }
   }
-  // Expected visitors: two today, a few later this week.
   const expected = [
     ["Ryan Morgan", "Interstate Logistics", 0, 0, "Sarah Mitchell"],
     ["Hannah Lee", "Oakwood Plumbing", 0, 1, "Tom Fletcher"],
@@ -211,9 +187,6 @@ const sample = async (now: Date) => {
   }
 };
 
-// demoTick brings the sample day up to now: arrivals whose time has passed come in, and those
-// with a leaving time that has passed go out. Safe to run on every request; each arrival is
-// keyed by its token.
 let lastTick = 0;
 export const demoTick = async (now = new Date()) => {
   if (!isDemo() || now.getTime() - lastTick < 30000) return;
@@ -243,7 +216,6 @@ export const demoTick = async (now = new Date()) => {
   }
 };
 
-// reset puts the demo back to its sample state.
 export const reset = async (now = new Date()) => {
   await sql`truncate api_keys, messages, roll_call_marks, roll_calls, kiosks, visits, invites, passes, visitors, companies, visitor_types, inductions, people, sites restart identity cascade`;
   await sql`update settings set business_name = 'Reception', accent = '#0f766e', timezone = ${TZ}, photos = false, badges = false, retention_months = 12,

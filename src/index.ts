@@ -23,10 +23,7 @@ if (process.env.SENTRY_DSN) {
 
 const app = new Hono<Env>();
 
-// Every request: who is asking, then one JSON log line with the request id.
 app.use("*", identify);
-// The browser script's challenge probe (src/views/scripts.ts): nothing happens, so the edge's
-// answer is all it sees.
 app.use("*", async (c, next) => (c.req.method === "POST" && c.req.query("_probe") ? c.body(null, 204) : next()));
 app.use("*", async (c, next) => {
   const started = Date.now();
@@ -53,7 +50,6 @@ app.get("/assets/app.js", (c) => {
   return c.body(js, 200, { "content-type": "text/javascript; charset=utf-8" });
 });
 
-// Fonts ship with the app (OFL), so pages make no requests to anyone else.
 const fontFiles = Object.fromEntries(
   await Promise.all(
     [
@@ -71,11 +67,9 @@ app.get("/assets/fonts/:file", (c) => {
   return c.body(new Uint8Array(font), 200, { "content-type": "font/woff2" });
 });
 
-// Function runs arrive here from the platform with the service identity (queue.endpoint).
 const inngestHandler = inngestServe({ client: inngest, functions });
 app.on(["GET", "POST", "PUT"], "/.whisk/inngest", (c) => inngestHandler(c));
 
-// On a laptop without Whisk, uploads land here and images are served back as they are.
 if (devStub()) {
   const dir = "/tmp/visitors-dev-storage";
   await mkdir(dir, { recursive: true });
@@ -92,7 +86,6 @@ if (devStub()) {
   });
 }
 
-// The JSON API checks its own keys (src/api.ts).
 app.route("/api/v1", api as never);
 app.all("/api/*", (c) => c.json({ error: { code: "NOT_FOUND", message: "There is no such API endpoint.", fix: "GET /api/v1 lists the endpoints." } }, 404));
 
@@ -115,7 +108,6 @@ app.onError(async (err, c) => {
 
 const server = nodeServe({ fetch: app.fetch, port: Number(env("PORT", "8080")), hostname: "0.0.0.0" }, (info) => log.info({ port: info.port }, "listening"));
 
-// SIGTERM: stop accepting, finish in-flight requests, close the pool, exit within the grace period.
 const shutdown = () => {
   log.info("shutting down");
   server.close(async () => {

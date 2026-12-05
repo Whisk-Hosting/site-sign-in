@@ -1,6 +1,3 @@
-// Decisions for the JSON API (src/api.ts): reading the key from a request, pages, turning a JSON
-// body into the fields the screens' own checks read, and what each refusal says. No database and no
-// requests; the business rules themselves stay in model.ts and are shared with the screens.
 import type { Admission, Checked, VisitorType } from "./model.js";
 
 export type Status = 400 | 401 | 403 | 404 | 409 | 422;
@@ -10,15 +7,10 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
 const no = (status: Status, code: string, message: string, fix: string): Result<never> => ({ ok: false, error: { status, code, message, fix } });
 
-// ----- Keys -----
-
-// A key is "vis_" and 32 base64url characters (24 random bytes).
 export const KEY_PREFIX = "vis_";
 export const makeKey = (random: (n: number) => Buffer) => `${KEY_PREFIX}${random(24).toString("base64url")}`;
 export const isKeyShape = (k: string) => /^vis_[A-Za-z0-9_-]{32}$/.test(k);
 
-// keyFrom finds the key wherever a client put it: Authorization: Bearer <key>, Basic auth with
-// the key as the username, X-Api-Key, or ?token=. The first one present wins.
 export const keyFrom = (h: { authorization?: string; xApiKey?: string; token?: string }): string => {
   const auth = (h.authorization ?? "").trim();
   const bearer = /^bearer\s+(.+)$/i.exec(auth)?.[1];
@@ -34,15 +26,12 @@ export const keyMissing: ApiError = {
   fix: "Send Authorization: Bearer <key>. An admin makes keys under Setup > Settings > API keys.",
 };
 
-// ----- Pages -----
-
 export type Page = { limit: number; offset: number };
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
 const wholeNumber = (v: string | undefined, fallback: number) => (v === undefined || v === "" ? fallback : /^\d+$/.test(v) ? Number(v) : NaN);
 
-// pageFrom reads ?limit= (1 to 200, 50 by default) and ?offset= (0 by default).
 export const pageFrom = (q: { limit?: string; offset?: string }): Result<Page> => {
   const limit = wholeNumber(q.limit, DEFAULT_LIMIT);
   const offset = wholeNumber(q.offset, 0);
@@ -51,8 +40,6 @@ export const pageFrom = (q: { limit?: string; offset?: string }): Result<Page> =
   return ok({ limit, offset });
 };
 
-// pageOf cuts one page from a whole list; pageFromRows does the same for rows fetched with one
-// row more than the limit. next_offset is null on the last page.
 export const pageOf = <T>(items: readonly T[], p: Page) => ({
   items: items.slice(p.offset, p.offset + p.limit),
   limit: p.limit,
@@ -66,8 +53,6 @@ export const pageFromRows = <T>(rows: readonly T[], p: Page) => ({
   next_offset: rows.length > p.limit ? p.offset + p.limit : null,
 });
 
-// ----- Reading a body -----
-
 export type Body = Readonly<Record<string, unknown>>;
 
 export const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : typeof v === "number" ? String(v) : "");
@@ -77,10 +62,6 @@ export const id = (v: unknown) => {
 };
 export const optionalId = (v: unknown): number | null | undefined => (v === undefined ? undefined : v === null || v === "" ? null : id(v) || NaN);
 
-// visitForm turns an API body into the form fields checkDetails reads, so a sign-in through the
-// API is checked exactly as one on the kiosk. Names follow Envoy's: full_name and phone_number,
-// with name and phone accepted too. answers is a list in the type's question order, or an object
-// keyed by question label.
 export const visitForm = (t: Pick<VisitorType, "questions">, b: Body): Record<string, unknown> => {
   const answers = b.answers;
   const answerFor = (label: string, i: number) =>
@@ -95,7 +76,6 @@ export const visitForm = (t: Pick<VisitorType, "questions">, b: Body): Record<st
   };
 };
 
-// The fields' API names, for error messages.
 const apiField: Record<string, string> = { name: "full_name", phone: "phone_number", email: "email", company: "company", host_id: "host_id" };
 export const fieldErrors = (errors: Record<string, string>) =>
   Object.fromEntries(Object.entries(errors).map(([k, v]) => [apiField[k] ?? (k.startsWith("q") ? `answers[${k.slice(1)}]` : k), v]));
@@ -105,9 +85,6 @@ const describe = (errors: Record<string, string>) =>
     .map(([k, v]) => `${k}: ${v}`)
     .join(" ");
 
-// signInVerdict decides whether a visitor may be signed in through the API, in the kiosk's order:
-// the details, then the contractor check, then inductions. Inductions need the visitor's own
-// signature, so the API never does them for anyone; it says which are due instead.
 export const signInVerdict = (checked: Checked, admission: Admission, due: readonly { id: number; title: string }[]): Result<true> =>
   !checked.ok
     ? no(422, "DETAILS_INVALID", describe(checked.errors), "Send the fields this visitor type asks for. GET /api/v1/visitor-types lists them.")
@@ -126,13 +103,10 @@ export const inviteError = (errors: Record<string, string>): ApiError => ({
   fix: 'Send {"site_id": 1, "full_name": "Ana Silva", "expected_on": "YYYY-MM-DD"}, with email to send them their code.',
 });
 
-// ----- Companies -----
-
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 
 export type CompanyPatch = { name?: string; contact_email?: string; insurance_expires?: string | null; licence_expires?: string | null; archived?: boolean };
 
-// companyPatch reads the fields a company may change; a date is YYYY-MM-DD or null to clear it.
 export const companyPatch = (b: Body): Result<CompanyPatch> => {
   const date = (k: string): Result<string | null | undefined> => {
     const v = b[k];
@@ -156,8 +130,6 @@ export const companyPatch = (b: Body): Result<CompanyPatch> => {
     ...(b.archived !== undefined ? { archived: b.archived as boolean } : {}),
   });
 };
-
-// ----- Staff -----
 
 export type PersonPatch = { name?: string; email?: string; site_id?: number | null; archived?: boolean };
 

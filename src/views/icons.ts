@@ -1,4 +1,3 @@
-// Small line icons, drawn on a 24px grid with currentColor so they follow the text.
 import { raw } from "hono/html";
 
 const svg = (d: string) =>
@@ -38,7 +37,6 @@ export const icon = {
   building: svg('<path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M2.5 21h19"/><path d="M8 8h3M8 12h3M8 16h3"/>'),
   play: svg('<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>'),
   eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
-  // Visitor types.
   visitor: svg('<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>'),
   contractor: svg('<path d="M3.5 17h17"/><path d="M5 17v-3a7 7 0 0 1 14 0v3"/><path d="M10 7.5V5.5a2 2 0 0 1 4 0v2M12 7v5"/><path d="M3.5 17v2.5h17V17"/>'),
   delivery: svg('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/><path d="M8 5.3l8 4.5"/>'),

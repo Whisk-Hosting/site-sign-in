@@ -1,5 +1,3 @@
-// Reading and writing rows. Each function is one small query or one short transaction;
-// decisions live in model.ts.
 import { createHash, randomBytes } from "node:crypto";
 import { sql } from "./db.js";
 import type { Ask, Company, Induction, Pass, Person, Question, Site, Visit, VisitorType } from "./model.js";
@@ -23,7 +21,6 @@ export const settings = async (): Promise<Settings> =>
   (await sql<Settings[]>`select business_name, accent, timezone, privacy_note, photos, badges, retention_months, contractor_policy,
     chat_webhook_url, email_from, admin_email, secret from settings where id = 1`)[0];
 
-// The signing secret never changes once made, so it is read once.
 let cachedSecret: Promise<string> | undefined;
 export const secret = () => (cachedSecret ??= sql<{ secret: string }[]>`select secret from settings where id = 1`.then((r) => r[0].secret));
 
@@ -34,8 +31,6 @@ export const saveSettings = (s: Omit<Settings, "secret">) =>
 
 export const token = (n = 18) => randomBytes(n).toString("base64url");
 export const hash = (v: string) => createHash("sha256").update(v).digest("hex");
-
-// ----- Sites -----
 
 const siteCols = sql`id, name, address, poster_token, position, archived`;
 export const sites = (withArchived = false) => sql<Site[]>`select ${siteCols} from sites where ${withArchived} or not archived order by position, id`;
@@ -48,8 +43,6 @@ export const saveSite = (id: number, name: string, address: string, archived: bo
   sql`update sites set name = ${name}, address = ${address}, archived = ${archived} where id = ${id}`;
 export const newPoster = (id: number) => sql`update sites set poster_token = ${token(9)} where id = ${id}`;
 
-// ----- People (staff and hosts) -----
-
 const personCols = sql`id, name, email, site_id, archived`;
 export const people = (withArchived = false) => sql<Person[]>`select ${personCols} from people where ${withArchived} or not archived order by lower(name)`;
 export const person = async (id: number) => (await sql<Person[]>`select ${personCols} from people where id = ${id}`)[0];
@@ -60,8 +53,6 @@ export const addPerson = async (name: string, email: string, siteId: number | nu
 export const savePerson = (id: number, name: string, email: string, siteId: number | null, archived: boolean) =>
   sql`update people set name = ${name}, email = ${email}, site_id = ${siteId}, archived = ${archived} where id = ${id}`;
 
-// ----- Inductions -----
-
 const inductionCols = sql`id, title, body, video_upload_id, questions, pass_mark, valid_months, version, archived`;
 export const inductions = (withArchived = false) =>
   sql<Induction[]>`select ${inductionCols} from inductions where ${withArchived} or not archived order by lower(title)`;
@@ -69,14 +60,11 @@ export const induction = async (id: number) => (await sql<Induction[]>`select ${
 export const addInduction = async (title: string) =>
   (await sql<{ id: number }[]>`insert into inductions (title) values (${title}) returning id`)[0].id;
 
-// A change to the words or the quiz is a new version: everyone does it again on their next visit.
 export const saveInduction = (i: Omit<Induction, "version" | "video_upload_id">, newVersion: boolean) =>
   sql`update inductions set title = ${i.title}, body = ${i.body}, questions = ${sql.json(i.questions as never)}, pass_mark = ${i.pass_mark},
     valid_months = ${i.valid_months}, archived = ${i.archived}, version = version + ${newVersion ? 1 : 0}, updated_at = now() where id = ${i.id}`;
 export const setInductionVideo = (id: number, upload: string | null) =>
   sql`update inductions set video_upload_id = ${upload}, version = version + 1, updated_at = now() where id = ${id}`;
-
-// ----- Visitor types -----
 
 const typeCols = sql`id, name, icon, position, ask_company, ask_phone, ask_email, ask_host, photo, contractor, questions, induction_ids, archived`;
 export const types = (withArchived = false) => sql<VisitorType[]>`select ${typeCols} from visitor_types where ${withArchived} or not archived order by position, id`;
@@ -97,8 +85,6 @@ export const moveType = (id: number, by: -1 | 1) =>
     await Promise.all(order.map((t, k) => tx`update visitor_types set position = ${k} where id = ${t}`));
   });
 
-// ----- Contractor companies -----
-
 const companyCols = sql`id, name, contact_email, insurance_expires::text, licence_expires::text, certificate_upload_id, archived`;
 export const companies = (withArchived = false) =>
   sql<(Company & { warned_at: Date | null })[]>`select ${companyCols}, warned_at from companies where ${withArchived} or not archived order by lower(name)`;
@@ -113,12 +99,9 @@ export const saveCompany = (c: Omit<Company, "certificate_upload_id">) =>
 export const setCertificate = (id: number, upload: string | null) => sql`update companies set certificate_upload_id = ${upload} where id = ${id}`;
 export const markWarned = (ids: number[]) => sql`update companies set warned_at = now() where id = any(${ids})`;
 
-// ----- Visitors -----
-
 export type Visitor = { id: number; name: string; phone: string; email: string; company: string };
 export const visitor = async (id: number) => (await sql<Visitor[]>`select id, name, phone, email, company from visitors where id = ${id}`)[0];
 
-// findVisitor recognizes a returning visitor by phone number or email.
 export const findVisitor = async (phoneKey: string, email: string) =>
   (await sql<Visitor[]>`select id, name, phone, email, company from visitors
     where (${phoneKey} <> '' and regexp_replace(regexp_replace(phone, '[^0-9]', '', 'g'), '^1([0-9]{10})$', '\\1') = ${phoneKey})
@@ -132,8 +115,6 @@ export const signatures = async (visitorId: number) =>
   new Map((await sql<{ induction_id: number; signature: string }[]>`select induction_id, signature from passes where visitor_id = ${visitorId}`).map((r) => [r.induction_id, r.signature]));
 
 export type VisitorRow = Visitor & { visits: number; last_visit_at: Date | null };
-
-// ----- Visits -----
 
 export type VisitRow = Visit & { site_name: string; host_name: string | null; contractor: boolean; answers: { label: string; answer: string }[]; inductions: { induction_id: number; title: string; version: number; score: number }[] };
 
@@ -150,7 +131,6 @@ export const visitById = async (id: number) => (await sql<VisitRow[]>`select ${v
 export const visitByToken = async (t: string) => (await sql<VisitRow[]>`select ${visitCols} from ${visitFrom} where v.token = ${t}`)[0];
 
 export type Filter = { from: string; to: string; site: number | null; type: string; q: string; tz: string };
-// history: visits signed in between two local days, newest first.
 export const history = (f: Filter, limit: number, offset = 0) =>
   sql<VisitRow[]>`select ${visitCols} from ${visitFrom}
     where v.signed_in_at >= (${f.from}::date)::timestamp at time zone ${f.tz}
@@ -160,7 +140,6 @@ export const history = (f: Filter, limit: number, offset = 0) =>
       and (${f.q} = '' or v.name ilike ${"%" + f.q + "%"} or v.company ilike ${"%" + f.q + "%"})
     order by v.signed_in_at desc, v.id desc limit ${limit} offset ${offset}`;
 
-// openVisitByPhone finds a visitor on site by the phone number they signed in with.
 export const openVisitByPhone = async (siteId: number, phoneKey: string) =>
   phoneKey.replace(/\D/g, "").length < 7
     ? undefined
@@ -190,7 +169,6 @@ export type NewVisit = {
 
 export type NewPass = { induction_id: number; version: number; score: number; signature: string; expires_at: Date };
 
-// saveVisitor finds or adds the visitor's own record and keeps their latest details.
 const saveVisitor = async (tx: typeof sql, id: number | null, v: Pick<NewVisit, "name" | "phone" | "email" | "company">, companyId: number | null) =>
   id
     ? (await tx<{ id: number }[]>`update visitors set name = ${v.name}, phone = coalesce(nullif(${v.phone}, ''), phone), email = coalesce(nullif(${v.email}, ''), email),
@@ -208,8 +186,6 @@ const savePasses = (tx: typeof sql, visitorId: number, ps: NewPass[]) =>
     ),
   );
 
-// signIn writes the visitor, the inductions they passed and the visit in one transaction. A
-// visitor already on site at this site is signed out of the earlier visit first.
 export const signIn = (v: NewVisit, ps: NewPass[], companyId: number | null) =>
   sql.begin(async (tx) => {
     const visitorId = v.person_id ? null : await saveVisitor(tx as unknown as typeof sql, v.visitor_id, v, companyId);
@@ -225,7 +201,6 @@ export const signIn = (v: NewVisit, ps: NewPass[], companyId: number | null) =>
     return { id: row.id, token: t, visitorId };
   });
 
-// prepare keeps an expected visitor's details and inductions ahead of their visit.
 export const prepare = (inviteId: number, visitorId: number | null, v: Pick<NewVisit, "name" | "phone" | "email" | "company">, ps: NewPass[], companyId: number | null) =>
   sql.begin(async (tx) => {
     const id = await saveVisitor(tx as unknown as typeof sql, visitorId, v, companyId);
@@ -237,14 +212,11 @@ export const prepare = (inviteId: number, visitorId: number | null, v: Pick<NewV
 export const signOut = async (visitId: number, by: string) =>
   (await sql<{ id: number }[]>`update visits set signed_out_at = now(), signed_out_by = ${by} where id = ${visitId} and signed_out_at is null returning id`).length > 0;
 
-// signOutAll closes every open visit: the nightly sign-out.
 export const signOutAll = async () =>
   (await sql<{ id: number }[]>`update visits set signed_out_at = now(), signed_out_by = 'automatic' where signed_out_at is null returning id`).length;
 
 export const staffOnSite = (siteId: number) =>
   sql<{ person_id: number; visit_id: number }[]>`select person_id, id as visit_id from visits where site_id = ${siteId} and person_id is not null and signed_out_at is null`;
-
-// ----- Expected visitors -----
 
 export type Invite = {
   id: number;
@@ -277,7 +249,6 @@ export const inviteByCode = async (code: string, siteId: number, day: string) =>
 export const invite = async (id: number) => (await sql<Invite[]>`select ${inviteCols} from ${inviteFrom} where i.id = ${id}`)[0];
 
 export const addInvite = async (i: { site_id: number; type_id: number | null; host_id: number | null; name: string; email: string; company: string; expected_on: string; created_by: string }, code: () => string) => {
-  // A code is unique across every invite; try again on the rare clash.
   for (let attempt = 0; attempt < 8; attempt++) {
     const rows = await sql<{ id: number }[]>`insert into invites (site_id, type_id, host_id, name, email, company, expected_on, code, token, created_by)
       values (${i.site_id}, ${i.type_id}, ${i.host_id}, ${i.name}, ${i.email}, ${i.company}, ${i.expected_on}, ${code()}, ${token()}, ${i.created_by})
@@ -288,13 +259,10 @@ export const addInvite = async (i: { site_id: number; type_id: number | null; ho
 };
 export const deleteInvite = (id: number) => sql`delete from invites where id = ${id}`;
 
-// ----- Kiosks -----
-
 export type Kiosk = { id: number; site_id: number; name: string; paired_at: Date | null; last_seen_at: Date | null; pair_code: string | null; pair_expires: Date | null };
 const kioskCols = sql`id, site_id, name, paired_at, last_seen_at, pair_code, pair_expires`;
 export const kiosks = (siteId: number) => sql<Kiosk[]>`select ${kioskCols} from kiosks where site_id = ${siteId} order by id`;
 
-// A kiosk is a browser holding a long random cookie; only its hash is kept here.
 export const kioskByCookie = async (cookie: string) =>
   (await sql<Kiosk[]>`update kiosks set last_seen_at = now() where token_hash = ${hash(cookie)} and paired_at is not null returning ${kioskCols}`)[0];
 
@@ -305,7 +273,6 @@ export const addKiosk = async (siteId: number, name: string): Promise<{ id: numb
   return row ? { id: row.id, code } : addKiosk(siteId, name);
 };
 
-// pairKiosk turns an unexpired pairing code into this browser's kiosk cookie.
 export const pairKiosk = async (code: string) => {
   const cookie = token(24);
   const [row] = await sql<{ id: number }[]>`update kiosks set token_hash = ${hash(cookie)}, paired_at = now(), last_seen_at = now(), pair_code = null, pair_expires = null
@@ -313,8 +280,6 @@ export const pairKiosk = async (code: string) => {
   return row ? cookie : undefined;
 };
 export const removeKiosk = (id: number, siteId: number) => sql`delete from kiosks where id = ${id} and site_id = ${siteId}`;
-
-// ----- Roll calls -----
 
 export type RollCallRow = { id: number; site_id: number; started_by: string; started_at: Date; ended_at: Date | null };
 export const openRollCall = async (siteId: number) =>
@@ -330,9 +295,6 @@ export const mark = (rollCallId: number, visitId: number, safe: boolean, by: str
     ? sql`insert into roll_call_marks (roll_call_id, visit_id, marked_by) values (${rollCallId}, ${visitId}, ${by}) on conflict do nothing`
     : sql`delete from roll_call_marks where roll_call_id = ${rollCallId} and visit_id = ${visitId}`;
 
-// ----- API keys -----
-
-// A key is shown once when it is made; only its SHA-256 and its first 10 characters are kept.
 export type ApiKey = { id: number; label: string; prefix: string; created_by: string; created_at: Date; last_used_at: Date | null; revoked_at: Date | null };
 const keyCols = sql`id, label, prefix, created_by, created_at, last_used_at, revoked_at`;
 export const apiKeys = () => sql<ApiKey[]>`select ${keyCols} from api_keys order by revoked_at nulls first, id desc`;
@@ -342,14 +304,9 @@ export const keyFor = async (key: string) =>
   (await sql<ApiKey[]>`update api_keys set last_used_at = now() where hash = ${hash(key)} and revoked_at is null returning ${keyCols}`)[0];
 export const revokeApiKey = (id: number) => sql`update api_keys set revoked_at = now() where id = ${id} and revoked_at is null`;
 
-// ----- Privacy -----
-
-// forget removes a visitor and everything about them: visits, inductions, roll call marks.
 export const forget = (visitorId: number) => sql`delete from visitors where id = ${visitorId}`;
 export const deleteVisit = (id: number) => sql`delete from visits where id = ${id}`;
 
-// expire deletes visits older than the cutoff, by id, and then visitors left with no visits and
-// no upcoming invite. Returns the counts.
 export const expire = (cutoff: Date) =>
   sql.begin(async (tx) => {
     const old = await tx<{ id: number }[]>`select id from visits where signed_in_at < ${cutoff} order by id limit 5000`;
@@ -365,8 +322,6 @@ export const expire = (cutoff: Date) =>
     await tx`delete from roll_calls where started_at < ${cutoff}`;
     return { visits: ids.length, visitors: vids.length };
   });
-
-// ----- Outbox -----
 
 export type Message = { id: number; channel: "email" | "chat"; kind: string; to_addr: string; subject: string; html: string; text: string; status: string; error: string; created_at: Date };
 export const addMessage = async (m: Pick<Message, "channel" | "kind" | "to_addr" | "subject" | "html" | "text">) =>

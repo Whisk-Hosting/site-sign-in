@@ -1,7 +1,3 @@
-# The live demo's manifest, used only by `npm run deploy:demo`. It is whisk.yaml with every
-# route public (src/demo.ts lets a guest in as staff), every POST from a browser challenged,
-# DEMO=1, and the nightly reset. The API is left out of the challenge, because scripts can't
-# solve one; it still needs a key, which the guest makes under Setup > Settings.
 whisk: 1
 name: visitors
 
