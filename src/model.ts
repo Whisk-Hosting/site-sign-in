@@ -1,6 +1,6 @@
-// Pure decisions about signing in: what a visitor type asks, which inductions are due, whether a
-// contractor may come in, roll calls, times in the business's time zone, retention. No database
-// and no requests; routes load rows, call these, and render or store what comes back.
+// Decisions about signing in: what a visitor type asks, which inductions are due, whether a
+// contractor may come in, roll calls, times in the business's time zone, retention. No database and
+// no requests; routes load rows, call these, and render or store what comes back.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type Site = { id: number; name: string; address: string; poster_token: string; position: number; archived: boolean };

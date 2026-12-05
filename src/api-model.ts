@@ -1,6 +1,6 @@
-// Pure decisions for the JSON API (src/api.ts): reading the key from a request, pages, turning a
-// JSON body into the fields the screens' own checks read, and what each refusal says. No database
-// and no requests; the business rules themselves stay in model.ts and are shared with the screens.
+// Decisions for the JSON API (src/api.ts): reading the key from a request, pages, turning a JSON
+// body into the fields the screens' own checks read, and what each refusal says. No database and no
+// requests; the business rules themselves stay in model.ts and are shared with the screens.
 import type { Admission, Checked, VisitorType } from "./model.js";
 
 export type Status = 400 | 401 | 403 | 404 | 409 | 422;
